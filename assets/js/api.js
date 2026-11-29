@@ -6,6 +6,7 @@ const PIS = {
   isAdmin: document.body.dataset.admin === 'true',
   csrf: '',
   user: null,
+  loginLock: null,
 
   async api(endpoint, data) {
     const isReadRequest = data === undefined;
@@ -32,9 +33,18 @@ const PIS = {
       if (response.status === 401 && this.isAdmin && this.page !== 'login') {
         location.href = 'login.html';
       }
-      throw new Error(result.message || 'Request failed.');
+      const error = new Error(result.message || 'Request failed.');
+      error.status = response.status;
+      const retryAfter = Number(result.data?.retry_after);
+      if (response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0) {
+        error.retryAfter = Math.ceil(retryAfter);
+      }
+      throw error;
     }
 
+    if (isReadRequest && endpoint === 'auth.php') {
+      this.loginLock = result.data?.login_lock ?? null;
+    }
     return result;
   },
 
@@ -199,7 +209,8 @@ const PIS = {
       } catch (error) {
         this.notice(error.message, true);
       } finally {
-        submit.disabled = false;
+        // Login lockouts keep Sign in disabled until the server countdown expires.
+        submit.disabled = submit.dataset.loginLocked === 'true';
       }
     });
   },

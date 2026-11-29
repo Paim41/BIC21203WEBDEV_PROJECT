@@ -1490,3 +1490,29 @@ body[data-admin="true"] .primary-nav a.nav-btn {
 @media (prefers-reduced-motion: reduce) {
     .password-toggle { transition: none; }
 }
+
+
+/* Login lock countdown — session-aware 15-minute login protection */
+body[data-page="login"] .login-lock-notice {
+    margin: .15rem 0 .85rem;
+    padding: .8rem .9rem;
+    border: 1px solid #e5b6b6;
+    border-radius: var(--radius-sm);
+    background: #fff1f1;
+    color: #891c1c;
+    font-size: .84rem;
+    line-height: 1.5;
+}
+
+body[data-page="login"] .login-lock-notice[hidden] { display: none; }
+body[data-page="login"] .login-lock-notice p { margin: .2rem 0 .35rem; }
+body[data-page="login"] .login-lock-remaining { display: block; }
+body[data-page="login"] #loginLockTime {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-size: 1rem;
+}
+body[data-page="login"] .login-submit:disabled {
+    cursor: not-allowed;
+    opacity: .58;
+}

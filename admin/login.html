@@ -226,6 +226,13 @@
 </div>
 
 
+          <div id="loginLockNotice" class="login-lock-notice" hidden>
+            <strong>Too many login attempts</strong>
+            <p>For security, sign-in is temporarily disabled.</p>
+            <span class="login-lock-remaining">Try again in <strong id="loginLockTime" aria-label="Time remaining">15:00</strong></span>
+          </div>
+          <span id="loginLockStatus" class="visually-hidden" role="status" aria-live="polite"></span>
+
           <button
             class="btn login-submit"
             type="submit">

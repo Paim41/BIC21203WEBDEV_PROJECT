@@ -347,10 +347,67 @@ async function startAdmin() {
       });
     }
 
+    const loginForm = document.getElementById('loginForm');
+    const signInButton = loginForm?.querySelector('[type="submit"]');
+    const lockNotice = document.getElementById('loginLockNotice');
+    const lockTime = document.getElementById('loginLockTime');
+    const lockStatus = document.getElementById('loginLockStatus');
+    let countdownId = null;
+    let unlockAt = 0;
+
+    function updateLoginCountdown() {
+      const seconds = Math.max(0, Math.ceil((unlockAt - Date.now()) / 1000));
+      if (seconds === 0) {
+        if (countdownId !== null) clearInterval(countdownId);
+        countdownId = null;
+        if (lockNotice) lockNotice.hidden = true;
+        if (signInButton) {
+          delete signInButton.dataset.loginLocked;
+          signInButton.disabled = false;
+        }
+        if (lockStatus) lockStatus.textContent = 'Login is available again.';
+        return;
+      }
+
+      if (lockTime) {
+        const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const remainder = String(seconds % 60).padStart(2, '0');
+        lockTime.textContent = `${minutes}:${remainder}`;
+      }
+    }
+
+    function startLoginCountdown(retryAfter) {
+      const seconds = Number(retryAfter);
+      if (!Number.isFinite(seconds) || seconds <= 0) return;
+      if (countdownId !== null) clearInterval(countdownId);
+      // Derive a local visual deadline from server-provided seconds; server still
+      // rejects requests until its own lock has expired.
+      unlockAt = Date.now() + Math.ceil(seconds) * 1000;
+      if (lockNotice) lockNotice.hidden = false;
+      if (signInButton) {
+        signInButton.dataset.loginLocked = 'true';
+        signInButton.disabled = true;
+      }
+      if (lockStatus) lockStatus.textContent = 'Login temporarily locked. Wait for the countdown.';
+      updateLoginCountdown();
+      countdownId = setInterval(updateLoginCountdown, 1000);
+    }
+
+    // auth.php GET exposes session/database lock time already seen by this
+    // browser, so refreshing the login page does not reset the display.
+    if (PIS.loginLock?.retry_after) startLoginCountdown(PIS.loginLock.retry_after);
+
     PIS.bindForm('loginForm', async data => {
-      const result = await PIS.api('auth.php', { ...data, action: 'login' });
-      PIS.csrf = result.data.csrf;
-      location.href = 'dashboard.html';
+      try {
+        const result = await PIS.api('auth.php', { ...data, action: 'login' });
+        PIS.csrf = result.data.csrf;
+        location.href = 'dashboard.html';
+      } catch (error) {
+        if (error.status === 429 && error.retryAfter) {
+          startLoginCountdown(error.retryAfter);
+        }
+        throw error;
+      }
     });
     return;
   }
