@@ -179,7 +179,10 @@ async function loadLookupOptions(page) {
 
   PIS.options('line_id', lines.data, 'line_id', 'name', page === 'stations' ? 'No line' : undefined);
   PIS.options('station_id', stations.data, 'station_id', 'name', page === 'announcements' ? 'All stations' : undefined);
-  PIS.options('train_id', trains.data, 'train_id', 'train_number');
+  // Journey reports are only accepted for trains in service, so the Train
+  // Updates form offers only those (retired / maintenance trains are left out).
+  const reportable = page === 'updates' ? trains.data.filter(train => train.status === 'active') : trains.data;
+  PIS.options('train_id', reportable, 'train_id', 'train_number');
 }
 
 async function startDashboard(isAdmin) {
@@ -309,7 +312,9 @@ async function startRecordManager(page, isAdmin) {
   });
 
   document.getElementById('importDemo')?.addEventListener('click', async event => {
-    event.currentTarget.disabled = true;
+    // Keep a reference: event.currentTarget becomes null once the handler awaits.
+    const button = event.currentTarget;
+    button.disabled = true;
 
     try {
       const result = await PIS.api('demo_feed.php', { action: 'import' });
@@ -318,7 +323,7 @@ async function startRecordManager(page, isAdmin) {
     } catch (error) {
       PIS.notice(error.message, true);
     } finally {
-      event.currentTarget.disabled = false;
+      button.disabled = false;
     }
   });
 

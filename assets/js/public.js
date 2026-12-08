@@ -66,9 +66,20 @@ async function loadRoutesPage() {
 
 async function loadRouteDetailsPage() {
   const lineId = new URLSearchParams(location.search).get('line_id') || '';
-  const result = await PIS.api(`routes.php?line_id=${encodeURIComponent(lineId)}`);
-  const { line, stations, trains, timetable } = result.data;
   const container = document.getElementById('routeDetails');
+  let result;
+  try {
+    result = await PIS.api(`routes.php?line_id=${encodeURIComponent(lineId)}`);
+  } catch (error) {
+    // Replace the "Loading route…" placeholder so the page does not look stuck.
+    const card = PIS.el('section', '', 'card');
+    const routesLink = PIS.el('a', 'Back to all routes', 'btn btn-ghost');
+    routesLink.href = 'routes.html';
+    card.append(PIS.el('p', 'This route could not be found. Please choose a line from the routes list.', 'empty-state'), routesLink);
+    container.replaceChildren(card);
+    throw error; // main.js still shows the error message at the top of the page
+  }
+  const { line, stations, trains, timetable } = result.data;
   const overview = PIS.el('section', '', 'card');
   const backLink = PIS.el('a', 'Back to all routes', 'btn btn-ghost');
 

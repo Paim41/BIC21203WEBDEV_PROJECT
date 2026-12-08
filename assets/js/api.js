@@ -48,6 +48,21 @@ const PIS = {
     return result;
   },
 
+  /**
+   * "2026-11-13 12:52:19" -> "12:52" for today, or "13 Nov 12:52" for another day
+   * (Malaysia time), so an old journey report never looks like a live one.
+   */
+  dateTime(value) {
+    const match = String(value ?? '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!match) return '';
+    const [, year, month, day, hour, minute] = match;
+    const time = `${hour}:${minute}`;
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+    if (`${year}-${month}-${day}` === today) return time;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${Number(day)} ${months[Number(month) - 1]} ${time}`;
+  },
+
   notice(message, error = false) {
     const notice = document.getElementById('notice');
     notice.hidden = false;

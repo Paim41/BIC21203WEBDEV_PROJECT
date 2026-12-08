@@ -63,6 +63,11 @@ function announcement_payload(array $data, int $userId, bool $isNew): array
         'expires_at' => date_value($data['expires_at'] ?? null),
     ];
 
+    // An announcement that has already expired would never be shown to passengers.
+    if ($payload['expires_at'] !== null && strtotime($payload['expires_at']) <= time()) {
+        fail('The expiry date must be in the future, or leave it empty for no expiry.');
+    }
+
     if ($isNew) $payload['published_by'] = $userId;
     return $payload;
 }
@@ -123,6 +128,14 @@ if ($action === 'delete') {
     query("DELETE FROM {$entity} WHERE {$primaryKey} = ?", [$id]);
 } else {
     $payload = record_payload($entity, $data, (int) $user['user_id'], $id === 0);
+
+    // Say which value is taken, instead of a general "conflicts" message.
+    $uniqueFields = ['stations' => ['code', 'Station code'], 'trains' => ['train_number', 'Train number']];
+    if (isset($uniqueFields[$entity])) {
+        [$field, $label] = $uniqueFields[$entity];
+        $taken = query("SELECT COUNT(*) FROM {$entity} WHERE {$field} = ? AND {$primaryKey} <> ?", [$payload[$field], $id])->fetchColumn();
+        if ($taken) fail("{$label} {$payload[$field]} is already in use.", 409);
+    }
 
     if ($id) {
         $assignments = implode(', ', array_map(fn (string $key): string => "{$key} = ?", array_keys($payload)));

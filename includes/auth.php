@@ -20,7 +20,7 @@ function protect(bool $admin = false): array {
     return $u;
 }
 function csrf(): void {
-    if (!hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) fail('Session token expired. Reload this page.', 419);
+    if (!hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) fail('Session token expired. Reload this page.', 403);
 }
 function audit(string $action, string $entity, string $details = ''): void {
     query('INSERT INTO audit_log (user_id,action,entity,details,ip_address) VALUES (?,?,?,?,?)', [$_SESSION['user_id'] ?? null,$action,$entity,mb_substr($details,0,255),$_SERVER['REMOTE_ADDR'] ?? null]);

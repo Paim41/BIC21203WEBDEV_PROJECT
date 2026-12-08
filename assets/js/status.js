@@ -29,6 +29,18 @@ const TrainStatus = {
     return this.reports.find(row => String(row.train_id) === String(id)) || null;
   },
 
+  // A retired train or one under maintenance is not running, so its last
+  // journey report (e.g. "On Time") must not be shown as current.
+  activeReport(train) {
+    return train.status === 'active' ? this.reportFor(train.train_id) : null;
+  },
+
+  trainJourneyPill(train) {
+    return train.status === 'active'
+      ? this.journeyPill(this.reportFor(train.train_id))
+      : PIS.el('span', 'Not in service', 'pill pill-info');
+  },
+
   conditionPill(status) {
     const conditions = {
       active: ['In service', 'pill-on_time'],
@@ -99,7 +111,7 @@ const TrainStatus = {
       const statusRow = PIS.el('p', '', 'acts');
       statusRow.append(
         this.conditionPill(train.status),
-        this.journeyPill(this.reportFor(train.train_id)),
+        this.trainJourneyPill(train),
       );
 
       const open = PIS.button('View status', () => this.select(train.train_id));
@@ -190,25 +202,25 @@ const TrainStatus = {
       PIS.notice(error.message, true);
     }
 
-    const report = this.reportFor(train.train_id);
+    const report = this.activeReport(train);
     const reportBlock = PIS.el('section', '', 'train-block');
     reportBlock.append(PIS.el('h3', 'Latest journey report'));
     const reportList = PIS.el('ul', '', 'status-list');
     const reportLine = PIS.el('li');
-    reportLine.append(
-      this.journeyPill(report),
-      PIS.el('span', report ? (report.station_name || 'En route') : 'No reported position'),
-    );
+    const position = train.status !== 'active'
+      ? 'This train is not running, so no journey report is shown.'
+      : (report && report.update_id ? (report.station_name || 'En route') : 'No reported position');
+    reportLine.append(this.trainJourneyPill(train), PIS.el('span', position));
     reportList.append(reportLine);
 
-    if (report) {
-      const eta = this.time(report.eta);
+    if (report && report.update_id) {
+      const eta = PIS.dateTime(report.eta) || this.time(report.eta);
       const scheduled = this.time(report.scheduled_time);
       const detailLine = PIS.el('li', '', 'muted');
       detailLine.textContent = [
         eta ? 'ETA ' + eta : (scheduled ? 'Scheduled ' + scheduled : 'No time set'),
         this.sourceLabel(report),
-        'Updated ' + (this.time(report.fetched_at) || 'not available') + ' MYT',
+        'Updated ' + (PIS.dateTime(report.fetched_at) || 'not available') + ' MYT',
       ].join(' · ');
       reportList.append(detailLine);
     }
@@ -216,7 +228,8 @@ const TrainStatus = {
 
     const stopsBlock = PIS.el('section', '', 'train-block');
     stopsBlock.append(PIS.el('h3', 'Scheduled stops'));
-    const stopsContainer = PIS.el('div', '', 'stop-list');
+    // Stops are list items, so they need a list element (<ul>), not a <div>.
+    const stopsContainer = PIS.el(stops.length ? 'ul' : 'div', '', 'stop-list');
     if (!stops.length) {
       stopsContainer.append(PIS.el('p', 'No scheduled stops are stored for this train.', 'empty-state'));
     } else {
@@ -266,7 +279,16 @@ const TrainStatus = {
     await this.loadReports();
     this.render();
 
-    const requestedId = Number(params.get('train_id'));
-    if (requestedId) await this.select(requestedId, false);
+    const requested = params.get('train_id');
+    if (requested !== null) {
+      const requestedId = Number(requested);
+      if (this.trains.some(train => Number(train.train_id) === requestedId)) {
+        await this.select(requestedId, false);
+      } else {
+        // A link to a train that does not exist: say so instead of ignoring it.
+        this.updateUrl(null);
+        PIS.notice('Train not found. Please choose a train from the list.', true);
+      }
+    }
   },
 };

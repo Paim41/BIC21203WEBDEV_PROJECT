@@ -121,6 +121,9 @@ const Announcements = {
         this.lastSignature = nextSignature;
       }
     } catch (error) {
+      // Forget the last data so the next successful refresh redraws the
+      // ticker and cards instead of leaving this error message on screen.
+      this.lastSignature = '';
       const ticker = document.getElementById('tickerTrack');
       const container = document.getElementById('announcements');
       if (ticker) {

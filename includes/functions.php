@@ -51,7 +51,12 @@ function reference(mixed $value, string $table, string $primaryKey, bool $option
 
     $id = number_value($value, $primaryKey);
     $record = query("SELECT {$primaryKey} FROM {$table} WHERE {$primaryKey} = ?", [$id])->fetch();
-    if (!$record) fail("Selected {$table} record does not exist.");
+    if (!$record) {
+        // Plain words for users: never show internal table names.
+        $labels = ['rail_lines' => 'railway line', 'stations' => 'station', 'trains' => 'train',
+                   'announcements' => 'announcement', 'messages' => 'message', 'users' => 'user'];
+        fail('The selected ' . ($labels[$table] ?? 'record') . ' does not exist.');
+    }
 
     return $id;
 }
@@ -59,7 +64,9 @@ function reference(mixed $value, string $table, string $primaryKey, bool $option
 /** Read current reports, or every train when status search needs them. */
 function departures(bool $includeTrainsWithoutReports = false): array
 {
-    $filter = $includeTrainsWithoutReports ? '' : ' WHERE u.update_id IS NOT NULL';
+    // The passenger board lists only trains in service: a retired train or one
+    // under maintenance must not keep showing its last journey report.
+    $filter = $includeTrainsWithoutReports ? '' : " WHERE u.update_id IS NOT NULL AND t.status = 'active'";
 
     return query(
         'SELECT u.*, t.train_id, t.train_number, t.direction, t.line_id, '
@@ -84,9 +91,16 @@ function save_update(array $data, bool $isDemo = false): bool
     $delayMinutes = number_value($data['delay_min'] ?? 0, 'delay minutes', 0, 1440);
 
     if ($status !== 'delayed' && $delayMinutes !== 0) fail('Delay must be zero unless the journey is delayed.');
+    if ($status === 'delayed' && $delayMinutes === 0) fail('Enter how many minutes the journey is delayed.');
 
     $eta = date_value($data['eta'] ?? null);
-    query('SELECT train_id FROM trains WHERE train_id = ? FOR UPDATE', [$trainId]);
+    $condition = query('SELECT status FROM trains WHERE train_id = ? FOR UPDATE', [$trainId])->fetchColumn();
+
+    // Only trains in service can have a journey report.
+    if ($condition !== 'active') {
+        if ($isDemo) return false;
+        fail("This train is {$condition}. Set its condition back to active before reporting a journey.", 409);
+    }
     $previous = query('SELECT * FROM live_updates WHERE train_id = ? FOR UPDATE', [$trainId])->fetch();
 
     if ($isDemo && $previous && $previous['source_api'] !== 'local_demo') return false;

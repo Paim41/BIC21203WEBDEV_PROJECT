@@ -40,7 +40,7 @@ const Board = {
   },
 
   departureTime(row) {
-    const eta = this.formatTime(row.eta);
+    const eta = PIS.dateTime(row.eta) || this.formatTime(row.eta);
     const scheduled = this.formatTime(row.scheduled_time);
     if (eta) return 'ETA ' + eta;
     if (scheduled) return 'Scheduled ' + scheduled;
@@ -48,7 +48,7 @@ const Board = {
   },
 
   updatedTime(row) {
-    const time = this.formatTime(row.fetched_at);
+    const time = PIS.dateTime(row.fetched_at) || this.formatTime(row.fetched_at);
     return time ? time + ' MYT' : 'Not available';
   },
 

@@ -1,0 +1,2 @@
+# Server-side files only: PHP includes them, browsers may not open them.
+Require all denied
