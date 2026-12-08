@@ -9,6 +9,9 @@ db()->beginTransaction(); $saved=0; $skipped=0;
 foreach ($rows as $row) {
     $row['train_id']=query('SELECT train_id FROM trains WHERE train_number=?',[$row['train_number']])->fetchColumn();
     $row['station_id']=query('SELECT station_id FROM stations WHERE code=?',[$row['station_code']])->fetchColumn();
+    // A demo row for a train or station that was renamed or deleted is skipped,
+    // instead of stopping the whole import with "Invalid train_id".
+    if ($row['train_id']===false || $row['station_id']===false) { $skipped++; continue; }
     if (save_update($row,true)) $saved++; else $skipped++;
 }
-db()->commit(); respond(['imported'=>$saved,'protected'=>$skipped],"Imported $saved demo reports; preserved $skipped existing non-demo reports. No background demo mode is running.");
+db()->commit(); respond(['imported'=>$saved,'skipped'=>$skipped],"Imported $saved demo reports; skipped $skipped (staff reports are kept, and trains not in service are left out). No background demo mode is running.");

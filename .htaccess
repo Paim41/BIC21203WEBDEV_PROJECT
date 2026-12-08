@@ -1,0 +1,14 @@
+# Belang Rail: Apache rules for the project folder (XAMPP).
+DirectoryIndex index.html
+
+# No automatic file lists for folders such as api/, assets/ or data/.
+Options -Indexes
+
+# Never serve Git history or other dot-folders (e.g. /.git/config).
+RedirectMatch 404 /\.(git|vscode|idea)(/|$)
+
+# Never serve dotfiles, SQL dumps, notes, raw data or logs.
+# PHP still reads these files on the server (e.g. data/demo_feed.json).
+<FilesMatch "^\.|\.(sql|md|json|log)$">
+    Require all denied
+</FilesMatch>
